@@ -11,17 +11,25 @@
 local UserInputService = game:GetService("UserInputService")
 
 --// WindUI loader (official repository, current main build)
-local WINDUI_URL = "https://raw.githubusercontent.com/Footagesus/WindUI/refs/heads/main/dist/main.lua"
+local WINDUI_VERSION = "1.6.66"
+local WINDUI_URL = "https://github.com/Footagesus/WindUI/releases/download/" .. WINDUI_VERSION .. "/main.lua"
 
 local loaded, WindUI = pcall(function()
     local source = game:HttpGet(WINDUI_URL)
-    local chunk = loadstring(source)
-    assert(type(chunk) == "function", "WindUI source did not compile")
-    return chunk()
+    assert(type(source) == "string" and #source > 0, "HTTP returned an empty WindUI response")
+
+    assert(type(loadstring) == "function", "This executor does not expose loadstring")
+    local chunk, compileError = loadstring(source)
+    assert(type(chunk) == "function", "WindUI compile failed: " .. tostring(compileError))
+
+    local ok, library = pcall(chunk)
+    assert(ok, "WindUI initialization failed: " .. tostring(library))
+    return library
 end)
 
 if not loaded or type(WindUI) ~= "table" or type(WindUI.CreateWindow) ~= "function" then
-    warn("[NOXIS] WindUI failed to load: " .. tostring(WindUI))
+    warn("[NOXIS] WindUI failed to load from: " .. WINDUI_URL)
+    warn("[NOXIS] Details: " .. tostring(WindUI))
     return
 end
 
@@ -190,8 +198,8 @@ HomeOverview:Paragraph({
 
 local HomeStatus = addSection(HomeTab, "BUILD STATUS", "Current development stage")
 HomeStatus:Paragraph({
-    Title = "Version 0.1.0  •  UI FOUNDATION",
-    Desc = "Navigation and visual layout are created. Gameplay modules, saved settings and report delivery are not connected in this build.",
+    Title = "Version 0.1.1  •  COMBAT CONTROLS LAYOUT",
+    Desc = "Navigation and visual layout are created. Combat controls are now organized; gameplay actions, saved settings and report delivery are not connected in this build.",
 })
 HomeTab:Button({
     Title = "UI loaded successfully",
@@ -218,27 +226,40 @@ addPlannedToggle(ItemVisuals, "Distance ESP", "Display distance to players")
 
 --// MURDERER
 local MurdererTab = addTab("Murderer", "swords", Palette.Red, "Murderer role module")
-local MurderActions = addSection(MurdererTab, "ACTIONS", "Murderer-only controls")
-addPlannedToggle(MurderActions, "Kill All", "Planned action module")
-addPlannedToggle(MurderActions, "Kill Aura", "Planned nearby-target module")
-addPlannedToggle(MurderActions, "Auto Throw", "Planned knife throw module")
-addPlannedToggle(MurderActions, "Silent Aim", "Planned aim assistance module")
+local MurderActions = addSection(MurdererTab, "COMBAT ACTIONS", "Murderer-only controls")
+addPlannedToggle(MurderActions, "Kill All", "Attempt to target all eligible players")
+addPlannedToggle(MurderActions, "Kill Aura", "Target nearby players within knife range")
+addPlannedToggle(MurderActions, "Auto Throw", "Automatically trigger a knife throw at a valid target")
+addPlannedToggle(MurderActions, "Auto Throw at Sheriff", "Prioritize the Sheriff when their role is known")
+addPlannedToggle(MurderActions, "Auto Target", "Select the nearest eligible target")
+addPlannedToggle(MurderActions, "Target Lock", "Keep the selected target highlighted")
+addPlannedToggle(MurderActions, "Quick Throw", "Provide a quick-throw action control")
+addPlannedToggle(MurderActions, "Auto Equip Knife", "Equip the knife when the Murderer role is active")
 
-local MurderInfo = addSection(MurdererTab, "INFORMATION", "Compact in-round indicators")
-addPlannedToggle(MurderInfo, "Knife Range", "Show knife range")
+local MurderInfo = addSection(MurdererTab, "KNIFE INFORMATION", "Compact in-round indicators")
+addPlannedToggle(MurderInfo, "Knife Range", "Show the configured knife range")
+addPlannedToggle(MurderInfo, "Throw Cooldown", "Display knife throw cooldown")
 addPlannedToggle(MurderInfo, "Kill Counter", "Track eliminations during the round")
+addPlannedToggle(MurderInfo, "Nearby Player Count", "Show the number of nearby players")
 
 --// SHERIFF
 local SheriffTab = addTab("Sheriff", "crosshair", Palette.Blue, "Sheriff role module")
-local SheriffActions = addSection(SheriffTab, "ACTIONS", "Sheriff-only controls")
-addPlannedToggle(SheriffActions, "Auto Shoot", "Planned shooting module")
-addPlannedToggle(SheriffActions, "Silent Aim", "Planned aim assistance module")
-addPlannedToggle(SheriffActions, "Aim Lock", "Planned target selection module")
+local SheriffActions = addSection(SheriffTab, "SHOOTING ACTIONS", "Sheriff-only controls")
+addPlannedToggle(SheriffActions, "Auto Shoot Murderer", "Automatically trigger a shot when a valid Murderer target is available")
+addPlannedToggle(SheriffActions, "Aim Assist", "Assist target alignment toward the known Murderer")
+addPlannedToggle(SheriffActions, "Silent Aim", "Target-selection option for the Sheriff module")
+addPlannedToggle(SheriffActions, "Aim Lock", "Keep the selected Murderer highlighted")
+addPlannedToggle(SheriffActions, "Auto Equip Gun", "Equip the gun when the Sheriff role is active")
+addPlannedToggle(SheriffActions, "Auto Pickup Gun", "Request pickup assistance when the dropped gun is nearby")
+addPlannedToggle(SheriffActions, "Quick Shoot", "Provide a quick-shoot action control")
 
-local SheriffInfo = addSection(SheriffTab, "INFORMATION", "Gun and shot indicators")
-addPlannedToggle(SheriffInfo, "Gun ESP", "Show dropped gun location")
+local SheriffInfo = addSection(SheriffTab, "GUN INFORMATION", "Gun and shot indicators")
+addPlannedToggle(SheriffInfo, "Murderer Alert", "Notify when the Murderer is identified")
+addPlannedToggle(SheriffInfo, "Gun ESP", "Show the dropped gun location")
 addPlannedToggle(SheriffInfo, "Gun Finder", "Highlight the dropped gun")
+addPlannedToggle(SheriffInfo, "Custom Crosshair", "Display a mobile-friendly custom crosshair")
 addPlannedToggle(SheriffInfo, "Shot Counter", "Track shots during the round")
+addPlannedToggle(SheriffInfo, "Hitbox Display", "Display a visual target boundary")
 
 --// COINS
 local CoinsTab = addTab("Coins", "coins", Palette.Gold, "Coin collection and tracking")
@@ -409,7 +430,7 @@ local AboutTab = addTab("About", "info", Palette.Muted, "Version and project inf
 local AboutSection = addSection(AboutTab, "NOXIS HUB", "Project information")
 AboutSection:Paragraph({
     Title = "NOXIS HUB • MM2",
-    Desc = "Version 0.1.0\nInterface: WindUI " .. tostring(WindUI.Version or "unknown") .. "\nTargets: Android + PC\nTheme: Midnight Violet",
+    Desc = "Version 0.1.1\nInterface: WindUI " .. tostring(WindUI.Version or "unknown") .. "\nTargets: Android + PC\nTheme: Midnight Violet",
 })
 AboutSection:Button({
     Title = "Copy WindUI Repository",
@@ -425,5 +446,5 @@ AboutSection:Button({
     end,
 })
 
-notify("NOXIS HUB", "UI foundation loaded. Modules are being built next.", "sparkles")
-print("[NOXIS] UI foundation loaded | WindUI " .. tostring(WindUI.Version or "unknown"))
+notify("NOXIS HUB", "Combat controls layout loaded. Gameplay modules are not connected yet.", "sparkles")
+print("[NOXIS] UI foundation + combat controls loaded | WindUI " .. tostring(WindUI.Version or "unknown"))
